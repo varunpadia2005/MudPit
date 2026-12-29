@@ -4,25 +4,25 @@ import fragmentShader from '../shaders/game.frag?raw'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
 export function graphics(canvas:HTMLCanvasElement){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true})
+  const renderer=new T.WebGLRenderer({canvas,antialias:false})
   renderer.autoClear=false
   const camera=new T.Camera()
   const uniforms:Record<string,T.IUniform>={}
   for(const name of ['mode','aspect','eye','rot','sky','haze','cursorSpot','splash','time','storm']) uniforms[name]={value:0}
   const material=new T.RawShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,glslVersion:T.GLSL3})
-  function batch(data:number[],previous?:T.Mesh){
+  function batch(data:Float32Array,previous?:T.Mesh){
     const mesh=previous??new T.Mesh(new T.BufferGeometry(),material)
     mesh.frustumCulled=false
     const attr=mesh.geometry.getAttribute('position') as T.InterleavedBufferAttribute|undefined
     if(!attr||attr.data.array.length<data.length){
       mesh.geometry.dispose()
       mesh.geometry=new T.BufferGeometry()
-      const buf=new T.InterleavedBuffer(new Float32Array(data.length),10)
+      const buf=new T.InterleavedBuffer(new Float32Array(Math.ceil(data.length/10240)*10240),10).setUsage(T.DynamicDrawUsage)
       for(const [name,offset] of Object.entries({position:0,col:3,norm:6,wet:9}))
         mesh.geometry.setAttribute(name,new T.InterleavedBufferAttribute(buf,offset===9?1:3,offset))
     }
     const buffer=(mesh.geometry.getAttribute('position') as T.InterleavedBufferAttribute).data
-    buffer.array.set(data); buffer.needsUpdate=true
+    buffer.array.set(data); buffer.clearUpdateRanges(); buffer.addUpdateRange(0,data.length); buffer.needsUpdate=true
     mesh.geometry.setDrawRange(0,data.length/10)
     return mesh
   }

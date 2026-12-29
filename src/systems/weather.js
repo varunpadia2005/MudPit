@@ -7,7 +7,8 @@ w.phase=(w.phase+1)%4
 w.left=[50+R()*65,12+R()*7,4+R()*8,19+R()*9][w.phase]
 message(['Clear skies','Sandstorm · fresh sand blowing in','Rain approaching','Heavy rain · double value on fresh mud'][w.phase]);save()}
 let rain=w.phase===3,wind=w.phase===1
-$('weather').textContent=['Clear skies','Sandstorm','Clouds gathering','Rain · 2× fresh mud'][w.phase]+(w.phase?' · '+Math.ceil(w.left)+'s':'')
+const label=['Clear skies','Sandstorm','Clouds gathering','Rain · 2× fresh mud'][w.phase]+(w.phase?' · '+Math.ceil(w.left)+'s':'')
+if($('weather').textContent!==label)$('weather').textContent=label
 if((w.tick+=dt)<1)return
 w.tick=0
 if(!rain&&!wind)return
@@ -27,11 +28,12 @@ d[k]=max(-1.5,d[k]-soak-.055*(d[k]>0?1:0))
 if(Math.ceil(w.left)%4===0)save()
 return true
 }
-export function weatherFX(phase,x,z,t,box){
+export function weatherFX(phase,x,z,t,tri,low){
 if(phase!==1&&phase!==3)return
 let rain=phase===3
-for(let i=0;i<230;i++){
+for(let i=0;i<(low?52:140);i++){
 let X=x+(i*7.83+t*(rain?1.4:11))%16-8,Z=z+(i*5.135)%16-8
 let Y=rain?7-(t*11+i*.781)%8:1.9+1.8*sin(i*2.9+t*1.4)
-box(X,Y,Z,rain?.012:.135,rain?.26:.022,.014,rain?0xbcd9ec:0xefbb73,rain?.13:.04,-1)
+const dx=rain?.02:.14,dy=rain?.26:.04
+tri([X,Y,Z],[X+dx,Y-dy,Z],[X+.014,Y+.015,Z+.017],rain?0xbcd9ec:0xefbb73,-1)
 }}
