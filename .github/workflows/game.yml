@@ -1,0 +1,26 @@
+name: Game build
+on:
+  push:
+    branches: [engine-v2]
+    paths: [package.json, 'src/**', 'models/**', 'tests/**', 'index.html', 'styles/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test && npm run check
+      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: npm run models && npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mudpit
+          path: dist
