@@ -2,7 +2,7 @@ name: Game build
 on:
   push:
     branches: [engine-v2]
-    paths: [package.json, 'src/**', 'models/**', 'tests/**', 'index.html', 'styles/**']
+    paths: ['.github/workflows/game.yml', package.json, 'src/**', 'models/**', 'tests/**', 'index.html', 'styles/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,11 +16,14 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm test && npm run check
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: npm run models && npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke
       - uses: actions/upload-artifact@v4
         with:
           name: mudpit
-          path: dist
+          path: |
+            dist
+            models/pump.blend
+            package-lock.json

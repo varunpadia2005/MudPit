@@ -1,4 +1,5 @@
-import bpy, math
+import bpy, math, sys
+sys.path.append("/usr/lib/python3/dist-packages")
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 (root / "public").mkdir(exist_ok=True)
