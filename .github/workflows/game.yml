@@ -1,8 +1,7 @@
 name: Game build
 on:
   push:
-    branches: [engine-v2]
-    paths: ['.github/workflows/game.yml', package.json, 'src/**', 'models/**', 'tests/**', 'index.html', 'styles/**']
+    branches: [main, engine-v2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,3 +26,21 @@ jobs:
             dist
             models/pump.blend
             package-lock.json
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: game
+    runs-on: ubuntu-latest
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
