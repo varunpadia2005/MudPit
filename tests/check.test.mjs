@@ -14,3 +14,15 @@ test('legacy save validation',()=>{
  assert.ok(valid({cash:0,z:0,levels:[],pits:{}}))
  assert.ok(!valid({cash:0,z:8,levels:[],pits:{}}))
 })
+import {order,deliver} from '../src/systems/contracts.ts'
+test('orders carry excess without duplicating rewards across districts',()=>{
+ const s={cash:0,z:0}
+ deliver(s,65)
+ assert.equal(s.cash,14)
+ assert.equal(order(s).number,2)
+ s.z=1
+ assert.equal(order(s).number,0)
+ s.z=0
+ deliver(s,25)
+ assert.equal(s.cash,21)
+})

@@ -1,0 +1,37 @@
+const {sin,min,max,random:R}=Math
+export function weatherStep(dt,t,{climate,pit,sand,message,save,$}){
+let w=climate()
+w.left-=dt
+if(w.left<=0){
+w.phase=(w.phase+1)%4
+w.left=[50+R()*65,12+R()*7,4+R()*8,19+R()*9][w.phase]
+message(['Clear skies','Sandstorm · fresh sand blowing in','Rain approaching','Heavy rain · double value on fresh mud'][w.phase]);save()}
+let rain=w.phase===3,wind=w.phase===1
+$('weather').textContent=['Clear skies','Sandstorm','Clouds gathering','Rain · 2× fresh mud'][w.phase]+(w.phase?' · '+Math.ceil(w.left)+'s':'')
+if((w.tick+=dt)<1)return
+w.tick=0
+if(!rain&&!wind)return
+for(let p of [-1,0,1]){
+let d=pit(p),a=sand(p)
+for(let k=0;k<961;k++){
+let i=k%31-15,j=floor(k/31)-15
+if(i*i+j*j>169)continue
+if(wind)a[k]=min(2,a[k]+.075*(1+.65*sin(i*.48+j*.23+t*.3)))
+else{
+let soak=min(a[k],.16)
+a[k]-=soak
+d[k]=max(-1.5,d[k]-soak-.055*(d[k]>0?1:0))
+}
+}}
+
+if(Math.ceil(w.left)%4===0)save()
+return true
+}
+export function weatherFX(phase,x,z,t,box){
+if(phase!==1&&phase!==3)return
+let rain=phase===3
+for(let i=0;i<230;i++){
+let X=x+(i*7.83+t*(rain?1.4:11))%16-8,Z=z+(i*5.135)%16-8
+let Y=rain?7-(t*11+i*.781)%8:1.9+1.8*sin(i*2.9+t*1.4)
+box(X,Y,Z,rain?.012:.135,rain?.26:.022,.014,rain?0xbcd9ec:0xefbb73,rain?.13:.04,-1)
+}}

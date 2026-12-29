@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 assert.ok(fs.existsSync('dist/pump.glb'))
 const server=await preview({preview:{port:4173,strictPort:true}})
-const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:process.env.CI?'chrome':undefined,args:['--enable-unsafe-swiftshader']})
 try{
 const page=await browser.newPage()
 const errors=[]

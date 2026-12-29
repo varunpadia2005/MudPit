@@ -18,7 +18,7 @@ jobs:
       - run: npm test && npm run check
       - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: npm run models && npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: npm run smoke
       - uses: actions/upload-artifact@v4
         with:
