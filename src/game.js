@@ -114,7 +114,7 @@ quad(a,b,c,d,r>4.66?palette[S.z][2]:k,r<4.45?.9:.1)}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
 function enter(i){if(i>S.open)return;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
-function seek(){for(let r=.15;r<6;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<4.18?[X,Z]:null}return null}
+function seek(){for(let r=.15;r<8.5;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<4.18?[X,Z]:null}return null}
 function sell(){
 if(!near(-1)){guide=-1;return message('Follow the gold marker to the depot')}
 let n=S.bag+(S.stock||0)
