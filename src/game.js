@@ -114,7 +114,7 @@ let a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j)
 let f=.98+rand()*.035+min(0,a[1])*.21,k=color(r>4.45?0x92603d:p<0?0x99532c:p?0x504037:0x79442b).map(v=>v*f)
 let coat=min(1,sand(p)[id(i/3,j/3)]*.95)
 if(coat>0)k=k.map((v,h)=>v*(1-coat)+[.92,.71,.4][h]*coat*f)
-quad(a,b,c,d,r>4.66?palette[S.z][2]:k,r<4.45?.9:.1)}
+quad(a,b,c,d,r>4.66?palette[S.z][2]:k,r<4.45?.9:0)}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
 function enter(i){if(i>S.open)return;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
@@ -400,7 +400,6 @@ if(weatherStep(dt,t,{climate,pit,sand,message,save,$}))dirty=true;update(dt);if(
 uniforms.time.value=t
 let hit=target&&!S.noRing,ok=hit&&load<cap()&&pit(plot(x))[id(hit[0]-16*plot(x),hit[1])]<17
 uniforms.cursorSpot.value=[hit?hit[0]:0,hit?hit[1]:0,hit?stats().radius/3:0,ok?1:0]
-uniforms.splash.value=[impact?.X||0,impact?.Z||0,impact?t-impact.at:10]
 uniforms.eye.value=[x,y,z];uniforms.rot.value=[cos(yaw),sin(yaw),cos(pitch),sin(pitch)];uniforms.aspect.value=innerWidth/innerHeight
 let phase=climate().phase
 uniforms.storm.value=[0,1,.25,.53][phase]

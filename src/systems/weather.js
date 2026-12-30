@@ -15,7 +15,7 @@ if(!rain&&!wind)return
 for(let p of [-1,0,1]){
 let d=pit(p),a=sand(p)
 for(let k=0;k<961;k++){
-let i=k%31-15,j=floor(k/31)-15
+let i=k%31-15,j=Math.floor(k/31)-15
 if(i*i+j*j>169)continue
 if(wind)a[k]=min(2,a[k]+.075*(1+.65*sin(i*.48+j*.23+t*.3)))
 else{

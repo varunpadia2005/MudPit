@@ -8,7 +8,7 @@ export function graphics(canvas:HTMLCanvasElement){
   renderer.autoClear=false
   const camera=new T.Camera()
   const uniforms:Record<string,T.IUniform>={}
-  for(const name of ['mode','aspect','eye','rot','sky','haze','cursorSpot','splash','time','storm']) uniforms[name]={value:0}
+  for(const name of ['mode','aspect','eye','rot','sky','haze','cursorSpot','time','storm']) uniforms[name]={value:0}
   const material=new T.RawShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,glslVersion:T.GLSL3})
   function batch(data:Float32Array,previous?:T.Mesh){
     const mesh=previous??new T.Mesh(new T.BufferGeometry(),material)

@@ -5,7 +5,7 @@ in vec3 c,n,v;
 in float w;
 uniform float mode,time,storm;
 uniform vec4 cursorSpot;
-uniform vec3 splash;
+
 uniform vec3 eye;
 uniform vec3 sky,haze;
 uniform vec4 rot;
@@ -36,16 +36,10 @@ void main(){
  if(mode<1.5 && w>.8){
  float grain=fract(sin(dot(floor(P.xz*86.),vec2(14.71,29.87)))*43758.54);
  rgb*=.975+.05*grain;
- float ripple=length(P.xz-splash.xy)-splash.z*1.8;
- float wave=(1.-smoothstep(.0,.13,abs(ripple)))*(1.-smoothstep(.05,.84,splash.z));
  rgb*=.76+.24*smoothstep(-1.,.12,P.y);
- rgb+=vec3(.19,.14,.09)*wave;
- float pool=sin(5.*P.x+cos(P.z*5.))+sin(4.*P.z+sin(P.x*2.));
- rgb=mix(rgb,vec3(.39,.29,.21)+haze*.12,smoothstep(.65,1.95,pool)*.49);
  }
-
- if(w>0.){
- vec3 a=normalize(mix(N,vec3(0.,1.,0.),w>.8?.35:0.)+vec3(.038*sin(P.x*21.+sin(P.z*9.)),0.,.039*cos(P.z*16.+P.x*8.)));
+ if(w>0. && w<.8){
+ vec3 a=normalize(N+vec3(.038*sin(P.x*21.+sin(P.z*9.)),0.,.039*cos(P.z*16.+P.x*8.)));
  rgb+=w*(vec3(1.,.84,.62)*pow(max(0.,dot(reflect(d,a),l)),24.)*.48+haze*.45*pow(1.-abs(dot(a,d)),4.));}
  if(mode<1.5 && w>.8 && cursorSpot.z>0.){
  float edge=abs(length(P.xz-cursorSpot.xy)-cursorSpot.z);
