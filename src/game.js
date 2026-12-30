@@ -77,7 +77,11 @@ const id=(X,Z)=>Math.round(X*3)+15+31*(15+Math.round(Z*3))
 function height(X,Z){
 let p=plot(X);X-=p*16
 let r=hypot(X,Z);if(r>=4.34)return 0
-return (.075+.034*sin(X*4+Z)*cos(Z*6)+.02*sin(X*9-Z*3)+.09*(sand(p)[id(X,Z)]-pit(p)[id(X,Z)]))*min(1,(4.34-r)*2)}
+const u=X*3+15,v=Z*3+15,i=floor(u),j=floor(v),a=u-i,b=v-j
+const d=pit(p),s=sand(p),k=i+j*31
+const h=q=>s[q]-d[q]
+const smooth=(1-b)*((1-a)*h(k)+a*h(k+1))+b*((1-a)*h(k+31)+a*h(k+32))
+return (.065+.023*sin(X*3+Z)*cos(Z*3)+.009*sin(X*7-Z*3)+.09*smooth)*min(1,(4.34-r)*2)}
 
 async function toggleScreen(){
 try{
@@ -107,7 +111,7 @@ let point=(i,j)=>grid[(i+14)*29+j+14]
 for(let i=-14;i<14;i++)for(let j=-14;j<14;j++){
 let r=hypot(i+.5,j+.5)/3
 let a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j)
-let f=.93+rand()*.13+min(0,a[1])*.21,k=color(r>4.45?0x92603d:p<0?0xb55625:p?0x384651:0x67351f).map(v=>v*f)
+let f=.98+rand()*.035+min(0,a[1])*.21,k=color(r>4.45?0x92603d:p<0?0x99532c:p?0x504037:0x79442b).map(v=>v*f)
 let coat=min(1,sand(p)[id(i/3,j/3)]*.95)
 if(coat>0)k=k.map((v,h)=>v*(1-coat)+[.92,.71,.4][h]*coat*f)
 quad(a,b,c,d,r>4.66?palette[S.z][2]:k,r<4.45?.9:.1)}
@@ -115,11 +119,14 @@ ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
 function enter(i){if(i>S.open)return;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
 function seek(){for(let r=.15;r<8.5;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<4.18?[X,Z]:null}return null}
+let returning=0
 function sell(){
 if(!near(-1)){guide=-1;return message('Follow the gold marker to the depot')}
 let n=S.bag+(S.stock||0)
 if(!n)return message('No mud to sell')
 S.cash+=n;S.bag=S.stock=S.load=load=0;guide=0
+hold=false;drag=null;hover=null;keys={};swing=0;nextHUD=0
+returning=.32
 message('Mud sold  +$'+n+deliver(S,n));beep(880,.25);save()}
 let load=S.load||0
 function dig(X,Z,robot=false){
@@ -130,7 +137,15 @@ if(depth[k]>=17)return
 S.excavated??={}
 S.excavated[S.z]??=[-1,0,1].reduce((sum,side)=>sum+pit(side).reduce((a,b)=>a+max(0,b),0),0)
 let bonus=climate().phase===3&&(sand(p)[k]>.01||depth[k]<0),toolStats=stats(),amount=robot?L(2)*2:min(cap()-load,toolStats.mass),h=height(X,Z)
-for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){let q=k+i+j*31;if(q>=0&&q<961)depth[q]=min(17,depth[q]+max(0,1-hypot(i,j)/(robot?2.65:toolStats.radius))*(robot?.48:toolStats.force))}
+const radius=robot?2.65:toolStats.radius
+const fx=X*3-p*48+15,fz=Z*3+15
+for(let i=max(0,floor(fx-radius));i<=min(30,fx+radius);i++){
+ for(let j=max(0,floor(fz-radius));j<=min(30,fz+radius);j++){
+  const q=i+j*31,r2=((i-fx)**2+(j-fz)**2)/(radius*radius)
+  if(r2>=1)continue
+  depth[q]=min(17,depth[q]+(1-r2)**2*(robot?.48:toolStats.force)*.82)
+ }
+}
 changed.add(p)
 let value=amount*pricePerKg(p)*(bonus?2:1)
 if(L(6)&&hypot(X-scanX,Z-scanZ)<scanRadius())value*=2+L(6)
@@ -247,6 +262,7 @@ if(swing>.45)round(a,b+.15,1.07,.19,.12,.09,0x704026,.9)
 tool=upload(tool);draw(tool,2)}
 
 function movePlayer(dx,dz){
+if(returning>0)return
 function allowed(a,b){
 if(Math.abs(a)>23.5||Math.abs(b)>7.5)return false
 if(Math.abs(a)>7.65&&!unlocked(Math.sign(a)))return false
@@ -334,9 +350,16 @@ $('gain').style.top=(43-min(age,1)*6)+'%'
 $('depot').textContent='F · '+(near(-1)?'Sell $'+(S.bag+(S.stock||0)):'Depot '+Math.ceil(dist(-1))+'m')
 $('shop').textContent='B · Workshop'+(near(1)?'':' '+Math.ceil(dist(1))+'m')
 html('crew',[L(2)?'Digger · $'+(S.stock||0)+' waiting':'',L(3)?S.bot?.cargo?'Hauler · $'+S.bot.cargo+' in transit':'Hauler · ready':'',L(6)?'Drone · '+(2+L(6))+'× in ring':''].filter(Boolean).map(a=>'<span>'+a+'</span>').join(''))
-$('prompt').textContent=near(-1)?'F · Sell at depot':near(1)?'B · Open workshop':load>=cap()?L(3)?'Full · Hauler approaching':'Full · Walk to the gold depot':target?(pit(p)[id(target[0]-16*p,target[1])]>=17?'Bedrock · Aim elsewhere':document.pointerLockElement?'Hold to dig · Esc to release':'Move to look · Click to dig · L to lock'):'Move mouse or slide one finger to look'
+$('prompt').textContent=near(-1)&&!S.bag&&!S.stock?'W · Walk back to the pit':near(-1)?'F · Sell at depot':near(1)?'B · Open workshop':load>=cap()?L(3)?'Full · Hauler approaching':'Full · Walk to the gold depot':target?(pit(p)[id(target[0]-16*p,target[1])]>=17?'Bedrock · Aim elsewhere':document.pointerLockElement?'Hold to dig · Esc to release':'Move to look · Click to dig · L to lock'):'Move mouse or slide one finger to look'
 }
 function update(dt){
+if(returning>0){
+const alpha=min(1,dt/returning)
+const turn=Math.atan2(-x,-z)-yaw
+yaw+=Math.atan2(sin(turn),cos(turn))*alpha
+pitch+=(-.39-pitch)*alpha
+returning-=dt
+}
 t+=dt;swing=max(0,swing-dt*stats().speed)
 yaw+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*1.7
 pitch=max(-1.42,min(1.18,pitch+((keys.ArrowUp||0)-(keys.ArrowDown||0))*dt))
