@@ -1,4 +1,4 @@
-import {parts,tracks,ranks,statsFor,cost,improve,lookRate} from './gameplay/upgrades.js'
+import {parts,tracks as upgradeTracks,ranks,statsFor,cost,improve,lookRate} from './gameplay/upgrades.js'
 import {disk,size,cut} from './gameplay/patches.js'
 import {order,deliver} from './systems/contracts'
 import {weatherStep,weatherFX} from './systems/weather'
@@ -523,7 +523,7 @@ if(tabIndex===0){
  const values=a=>[Math.round(1000/a.speed)+' ms per cut',a.mass+' kg per cut',(a.radius/3).toFixed(2)+' m',a.force.toFixed(2)]
  const current=values(stats(i))
  const selector=equipment.map(([name],j)=>S.gear[j]<0?'':btn(name,'equip('+j+')',i===j)).join('')
- const upgrades=tracks.map((name,j)=>{
+ const upgrades=upgradeTracks.map((name,j)=>{
   const level=levels[j],price=cost(i,j,level),needed=practice[level]
   const next=levels.slice();next[j]++
   let detail='<b>'+name+' · '+parts[i][j]+'</b><small>Level '+level+'/6 · '+current[j]+'</small>'
