@@ -1,3 +1,4 @@
+import {unlocks,locate,claim} from './gameplay/treasure.js'
 import {parts,tracks as upgradeTracks,ranks,statsFor,cost,improve,lookRate} from './gameplay/upgrades.js'
 import {disk,size,cut} from './gameplay/patches.js'
 import {order,deliver} from './systems/contracts'
@@ -137,7 +138,39 @@ if(inside&&((progress(S.z,p).grid[id(i/3,j/3)]||0)>=2||done(p)))k=[.32,.36,.35]
 quad(a,b,c,d,inside?k:palette[S.z][2],inside?.9:0)}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
-function enter(i){if(i>S.open)return;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=facing=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
+let hunt=null,rushUntil=0
+const digSpeed=()=>stats().speed*(rushUntil>t?2:1)
+function treasureScan(){
+ const p=plot(x),stage=progress(S.z,p).chests||0
+ if(panel||rushUntil>t||stage>=unlocks.length||!unlocked(p)||100*mined(p)/quota(p)<unlocks[stage])return
+ hunt={...locate(S.z,p,stage,size(S.z,p)/3),p,stage,until:t+12}
+ beep(940,.25)
+ message('Aim at the gold ring and dig!')
+}
+const scanner=$('treasure')
+scanner.onclick=treasureScan
+function treasureHUD(p){
+ const stage=progress(S.z,p).chests||0,threshold=unlocks[stage]
+ const ready=threshold!==undefined&&100*mined(p)/quota(p)>=threshold
+ scanner.disabled=!ready||rushUntil>t
+ scanner.textContent=rushUntil>t?'⚡ 2× speed · '+Math.ceil(rushUntil-t)+'s':
+  hunt?.p===p?'◆ Dig the gold ring · '+Math.ceil(hunt.until-t)+'s':
+  stage===3?'✓ All 3 chests found':ready?'Q · Treasure scan · '+stage+'/3':'◆ Next chest at '+threshold+'%'
+}
+function drawTreasure(){
+ if(!hunt||hunt.p!==plot(x))return
+ const {x:a,z:b}=hunt,h=height(a,b)+.36+(reduced.matches?0:.045*sin(t*4))
+ box(a,h,b,.42,.26,.29,0x73391d)
+ box(a,h+.14,b,.45,.08,.31,0xffc445)
+ for(const side of [-1,1])box(a+side*.14,h,b,.043,.29,.32,0xffcf52)
+ box(a,h+.03,b,.09,.1,.33,0xffeb92,0,-1)
+ for(let i=0;i<16;i++){
+  const angle=i*PI/8+(reduced.matches?0:t*.45)
+  const u=a+.44*cos(angle),v=b+.44*sin(angle)
+  round(u,height(u,v)+.05,v,.039,.04,.039,0xffda55,-1,4)
+ }
+}
+function enter(i){if(i>S.open)return;hunt=null;rushUntil=0;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=facing=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
 function seek(){for(let r=.15;r<8.5;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<size(S.z,plot(x))/3+.16?[X,Z]:null}return null}
 let returning=0
 function sell(){
@@ -194,7 +227,14 @@ let m=count(),total=S.excavated[S.z]+=(robot?.48:toolStats.force)*6
 if(m<5&&total>=[23,145,390,780,1360][m]*(1+S.z*.32)){
 let n=S.z*5+m;S.found[n]=1;message('Unearthed '+relics[n]+'!  ·  E to wash');beep(1250,.45)}
 if(count()!==m&&m<2){rebuild=true;message(relics[S.z*5+m]+' found!  '+label(m?1:-1)+' gate opened')}
-if(!robot&&load===amount)flush();else save()}
+const prize=!robot&&hunt?.p===p?claim(record,hunt,X,Z,t)*rate():0
+if(prize){
+ S.cash+=prize;hunt=null;rushUntil=t+15
+ message('Treasure! +$'+prize+' · Double speed for 15s')
+ beep(1280,.32)
+ if(!reduced.matches)for(let j=0;j<24;j++)confetti.push([X+.36*cos(j),h+.25,Z+.36*sin(j),2+R()*3,0])
+}
+if(prize||!robot&&load===amount)flush();else save()}
 const scanRadius=()=>1.1+.25*partLevel(6,1)
 let scanX=0,scanZ=0
 function steer(bot,tx,tz,speed){
@@ -232,6 +272,7 @@ for(let j of [-1,1]){box(a+j*.41,h+.19,b,.2,.28,.87,0x22333a);box(a+j*.2,h+.4,b-
 if(bot.cargo)box(a,h+.81,b,.73,.53,.61,0xba7939)
 }}
 function animate(dt){
+drawTreasure()
 if(S.z<2){for(let i=0;i<4;i++){let a=t*.47+i*PI/2;box(4+cos(a)*1.1,4.22+sin(a)*1.1,7.36,2.3,.11,.13,0x613d30,a);box(4+cos(a)*1.6,4.22+sin(a)*1.6,7.39,1.35,.42,.08,0xffedca,a)}round(4,4.22,7.25,.25,.25,.23,0xc44721)}
 physics.step(dt,height,(a,b,c)=>round(a,b,c,.08,.07,.07,0x713c1c,.8,5))
 for(let [a,b] of tracks)round(a,height(a,b)+.018,b,.095,.016,.175,0x392115,.4,6)
@@ -354,6 +395,10 @@ c.lineWidth=.49;c.strokeStyle='#98f0ac';c.beginPath();c.arc(a,0,4.65,PI/2,PI/2+2
 if(p){c.fillStyle=unlocked(p)?'#dec289':'#e77850';c.fillRect(p*8-.65,-1.75,1.3,3.5)}
 c.save();c.scale(1,-1);c.font='bold 2.55px Segoe UI';c.textAlign='center';c.fillStyle='#fff3ce';c.fillText(done(p)?'✓':unlocked(p)?level(p):'×',a,unlocked(p)&&!done(p)?7.4:1);c.restore()}
 for(let i of [-1,1]){c.fillStyle=i<0?'#ffbc39':'#51e9f6';c.fillRect(i*5.45-1.5,4.3,3,2.8)}
+if(hunt){
+ circle(hunt.x,hunt.z,1.1,'#422610')
+ circle(hunt.x,hunt.z,.82,'#ffda55')
+}
 if(L(2))circle(diggerX,diggerZ,.66,'#ff8651')
 if(L(3)&&S.bot)circle(S.bot.X,S.bot.Z,.66,'#7ae5ae')
 c.translate(x,z);c.rotate(-yaw)
@@ -395,7 +440,7 @@ info=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/PI)%8
 $('goal').textContent=info+' · '+remaining
 $('fill').style.width=min(100,100*mined(p)/quota(p))+'%'
 $('objective').textContent=objective(p)
-belt();miniMap()
+belt();miniMap();treasureHUD(p)
 let age=impact?t-impact.at:99
 $('gain').textContent=age<.84?'+'+impact.amount+' kg · $'+impact.value:''
 $('gain').style.opacity=max(0,min(1,(.84-age)*3))
@@ -413,7 +458,8 @@ yaw+=Math.atan2(sin(turn),cos(turn))*alpha
 pitch+=(-.39-pitch)*alpha
 returning-=dt
 }
-t+=dt;swing=max(0,swing-dt*stats().speed)
+t+=dt;if(hunt&&hunt.until<=t)hunt=null
+swing=max(0,swing-dt*digSpeed())
 yaw+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*1.7
 pitch=max(-1.42,min(1.18,pitch+((keys.ArrowUp||0)-(keys.ArrowDown||0))*dt))
 let A=(keys.KeyW||0)-(keys.KeyS||0),B=(keys.KeyD||0)-(keys.KeyA||0),v=dt*(keys.ShiftLeft?5:3)/max(1,hypot(A,B))
@@ -435,7 +481,7 @@ html('money','<strong>$'+S.cash.toLocaleString()+'</strong> &nbsp; · &nbsp; '+c
 let i=S.active,r=S.gear[i],levels=ranks(S,i),n=practice[min(...levels)]
 let available=levels.flatMap((level,j)=>level<6&&usage(i)>=practice[level]?[cost(i,j,level)]:[])
 let skill=!n?'Fully upgraded':available.length?'Upgrades from $'+min(...available):usage(i)+' / '+n+' cuts to upgrade'
-html('bag','<small>'+stats().name+' · '+Math.round(1000/stats().speed)+' ms · $'+S.bag+'</small>'+load+' / '+cap()+' kg <progress value="'+load+'" max="'+cap()+'"></progress><div class="skill">'+skill+'</div>')
+html('bag','<small>'+stats().name+' · '+Math.round(1000/digSpeed())+' ms · $'+S.bag+'</small>'+load+' / '+cap()+' kg <progress value="'+load+'" max="'+cap()+'"></progress><div class="skill">'+skill+'</div>')
 html('museum','E · Museum'+(dirtyFind?' <strong>●</strong>':''))
 navigation()
 }
@@ -558,7 +604,7 @@ if(name==='Workshop'){
 }
 if(name==='Map')content='<p>'+document.body.dataset.daily+' · '+(S.daily?.day===new Date().toISOString().slice(0,10)?S.daily.kg:0)+' kg dug</p><p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>progress(i,p).count+'/'+disk(i,p).length).join(' · ')+' patches</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
 if(name==='Museum')content='<p>'+Object.values(S.found).filter(n=>n===2).length+'/40 restored · '+names[S.z]+' collection</p>'+relics.map((v,i)=>floor(i/5)!=S.z?'':row(S.found[i]?v:'Hidden find '+(i%5+1),S.found[i]===2?'<b>Restored</b>':S.found[i]?btn('Wash','wash('+i+')'):'Buried')).join('')+'<p>'+(count(S.z,true)==5?lore[S.z]:'Keep digging to uncover the full story.')+'</p>'+ (count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
-if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>V switches cameras. G toggles fullscreen. Dig every brown patch until it turns grey. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Hold left mouse or Space to dig at the equipped speed. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.1" max="5" step="0.05" value="'+(S.sensitivity||1)+'" id="lookSpeed"><output>'+(S.sensitivity||1)+'×</output>')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
+if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>Press Q to scan for a buried chest at 0%, 30% and 65% clearance in each pit. Dig inside the gold ring for cash and 15 seconds of double digging speed. Missed scans are free to repeat. V switches cameras. G toggles fullscreen. Dig every brown patch until it turns grey. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Hold left mouse or Space to dig at the equipped speed. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.1" max="5" step="0.05" value="'+(S.sensitivity||1)+'" id="lookSpeed"><output>'+(S.sensitivity||1)+'×</output>')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
 $('overlay').innerHTML='<article><small>The Mud Pit &nbsp; / &nbsp; $'+S.cash+'</small><h1>'+name+'</h1>'+content+'<br><button class="gold" onclick="resume()">Back to pit</button></article>'
 const slider=$('lookSpeed')
 if(slider){
@@ -652,6 +698,7 @@ if(k==='Escape'||(panel&&k==='KeyP')){guide=0;return resume()}
 if(panel)return
 if(k==='Space'){e.preventDefault();scoop()}
 if(k==='KeyV'&&!e.repeat)return camera()
+if(k==='KeyQ')return treasureScan()
 if(k==='KeyG')return toggleScreen()
 if(k==='KeyL')return lock()
 if(/^Digit[1-6]$/.test(k))return equip(Number(k.slice(-1))-1)

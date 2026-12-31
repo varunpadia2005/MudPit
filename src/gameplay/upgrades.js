@@ -12,7 +12,7 @@ export const parts=[
 export const ranks=(s,i)=>s.parts?.[i]??Array(4).fill(Math.max(0,s.gear[i]))
 export function statsFor(i,[speedLevel,loadLevel,radiusLevel,powerLevel]){
  const [name,,,mass,speed,radius,force,paint,style]=equipment[i]
- return {name,style,paint,mass:mass+loadLevel,speed:speed*(1+speedLevel*.075),radius:radius+radiusLevel*.35,force:force+powerLevel*.52}
+ return {name,style,paint,mass:mass+loadLevel,speed:speed*(1+speedLevel*.075),radius:radius+radiusLevel*(i===0?.55:.35),force:force+powerLevel*.52}
 }
 export function cost(i,track,level){
  return Math.ceil(equipment[i][2]*[.55,.45,.5,.4][track]*1.42**level)

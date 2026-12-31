@@ -1,5 +1,5 @@
 export const equipment: [string,number,number,number,number,number,number,number,string][]=[
-['Field shovel',0,10,1,2.55,2.65,1.4,0x98acba,'Balanced'],
+['Field shovel',0,10,1,2.55,1.35,1.4,0x98acba,'Balanced'],
 ['Clay rake',2,18,2,2.2,3.45,.95,0x82b85c,'Wide sweep'],
 ['Scoop spade',5,38,4,1.95,2.8,1.65,0xf0a747,'Heavy loads'],
 ['Earth auger',8,78,4,3.8,1.85,3,0xe3643d,'Deep drilling'],

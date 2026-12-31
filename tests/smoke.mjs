@@ -21,7 +21,10 @@ await page.addInitScript(()=>{
 await page.goto('http://localhost:4173/')
 await page.waitForSelector('#zone:not(:empty)')
 await page.getByText(/113 of 113 patches left/).waitFor()
+await page.keyboard.press('q')
+await page.getByText(/Dig the gold ring/).waitFor()
 await page.keyboard.press('Space')
+await page.getByText(/2× speed/).waitFor()
 await page.waitForFunction(()=>document.querySelector('#bag').textContent.includes('1 / 12'))
 // The HUD updates before the debounced IndexedDB transaction commits.
 await page.waitForFunction(async()=>{
