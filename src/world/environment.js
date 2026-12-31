@@ -37,9 +37,9 @@ function build(){
 reseed(125+S.z);let a=S.z,grass=palette[a][2],wood=0x85502e,white=0xffe9be
 box(0,-2.42,0,100,.8,100,a==2?0x449eae:grass,0,a==2?.7:0)
 for(let i of [-1,1]){
-box(0,-1,i*27.25,100,2,45.5,grass)
-box(i*35.25,-1,0,29.5,2,9,grass)
-box(i*8,-1,0,7,2,9,grass)
+box(0,-1,i*(25+7/3),100,2,50-28/3,grass)
+box(i*(25+31/3),-1,0,50-124/6,2,28/3,grass)
+box(i*8,-1,0,20/3,2,28/3,grass)
 station(i)
 for(let j=-8;j<=8;j+=2){
 for(let side of [-1,1]){

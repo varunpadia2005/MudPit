@@ -55,3 +55,5 @@ button{font-size:14px;border-radius:12px;padding:11px 14px}
  #prompt{bottom:26%}article{max-width:96vw;overflow:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+article .next,article .preview{display:block;color:#8de7bf;margin-top:5px;line-height:1.5}article .row>span:first-child{min-width:0;overflow-wrap:anywhere}article output{color:#ffda78;min-width:4em}article input[type=range]{accent-color:#8de7bf}

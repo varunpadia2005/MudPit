@@ -17,8 +17,9 @@ vertex(b,r,green,blue,x*inv,y*inv,z*inv,w)
 vertex(c,r,green,blue,x*inv,y*inv,z*inv,w)
 }
 function quad(a,b,c,d,k,w){tri(a,b,c,k,w);tri(a,c,d,k,w)}
-function box(x,y,z,A,B,C,k,r=0,w=0){
-let p=[];for(let i=0;i<8;i++){let a=(i&1?.5:-.5)*A,b=(i&2?.5:-.5)*B;p.push([x+a*cos(r)-b*sin(r),y+a*sin(r)+b*cos(r),z+(i&4?.5:-.5)*C])}
+function box(x,y,z,A,B,C,k,r=0,w=0,heading=0){
+let p=[];for(let i=0;i<8;i++){let a=(i&1?.5:-.5)*A,b=(i&2?.5:-.5)*B;const u=a*cos(r)-b*sin(r),v=(i&4?.5:-.5)*C
+p.push([x+u*cos(heading)+v*sin(heading),y+a*sin(r)+b*cos(r),z+v*cos(heading)-u*sin(heading)])}
 for(let [a,b,c,d] of [[0,2,3,1],[4,5,7,6],[2,6,7,3],[0,1,5,4],[0,4,6,2],[1,3,7,5]])quad(p[a],p[b],p[c],p[d],k,w)}
 function round(x,y,z,a,b,c,k,w=0,N=8,cone=false){
 let ring=(j,i)=>{let t=i*2*PI/N+j*.23,r=cone?1-j:sin(j*PI/4);return [x+a*r*cos(t),y+b*(cone?j:-cos(j*PI/4)),z+c*r*sin(t)]}
