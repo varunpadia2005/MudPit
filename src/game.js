@@ -489,7 +489,7 @@ uniforms.haze.value=color([palette[S.z][1],0xe4ab68,0xcdc2ab,0x92adbc][phase])
 draw(skybuf,0);draw(scene);for(const mesh of ground)draw(mesh);animate(dt)}
 requestAnimationFrame(frame)}
 
-function resume(){hover=null;nextHUD=0;panel='';$('overlay').innerHTML='';keys={};hold=false}
+function resume(){ignoreMenuMove=true;hover=null;nextHUD=0;panel='';$('overlay').innerHTML='';keys={};hold=false}
 
 const upgrades=['','Bucket','Digger','Hauler','Scout · companion','Restorer · double rewards','Survey drone'],costs=[0,22,115,620,180,250,21000],limits=[0,10,6,6,1,1,6]
 const botReq={2:2,3:5,6:10}
@@ -607,14 +607,15 @@ drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,button:e.button}
 canvas.setPointerCapture?.(e.pointerId)
 }
 function scoop(){let q=seek();if(q&&!swing){swing=1;dig(...q)}}
-let hover=null
-canvas.onpointerenter=e=>{hover={x:e.clientX,y:e.clientY}}
+let hover=null,ignoreMenuMove=false
+canvas.onpointerenter=e=>{hover=ignoreMenuMove?null:{x:e.clientX,y:e.clientY}}
 canvas.onpointerleave=()=>{hover=null}
 canvas.onpointermove=e=>{
 if(panel||document.pointerLockElement||e.isPrimary===false)return
 if(hold&&!(e.buttons&1))hold=false
 if(drag&&e.pointerId!==drag.id)return
 if(!drag&&e.pointerType==='touch')return
+ignoreMenuMove=false
 const prev=drag||hover
 if(!prev){hover={x:e.clientX,y:e.clientY};return}
 const dx=prev?e.clientX-prev.x:e.movementX||0
