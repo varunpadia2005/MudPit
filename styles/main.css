@@ -46,3 +46,12 @@ button{font-size:14px;border-radius:12px;padding:11px 14px}
 #full{font-size:21px;padding:7px 12px}
 :fullscreen #world{cursor:none}
 @media(max-width:1110px){header .row button:first-of-type{font-size:0}header .row button:first-of-type:after{content:'?';font-size:15px}}
+@media(max-width:600px){
+ header .row,footer .row{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+ footer{flex-direction:column;gap:6px}
+ #camp{width:132px}#radar{max-width:100%}
+ #route{width:47%;top:22%}
+ footer button,header button,#full{font-size:11px;padding:7px}
+ #prompt{bottom:26%}article{max-width:96vw;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
