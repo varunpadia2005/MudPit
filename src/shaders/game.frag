@@ -43,8 +43,9 @@ void main(){
  rgb+=w*(vec3(1.,.84,.62)*pow(max(0.,dot(reflect(d,a),l)),24.)*.48+haze*.45*pow(1.-abs(dot(a,d)),4.));}
  if(mode<1.5 && w>.8 && cursorSpot.z>0.){
  float edge=abs(length(P.xz-cursorSpot.xy)-cursorSpot.z);
- vec3 tint=cursorSpot.w>0.?vec3(.99,.88,.55):vec3(1.,.36,.22);
- rgb=mix(rgb,tint,.85*(1.-smoothstep(.012,.034,edge)));
+ vec3 tint=cursorSpot.w>0.?vec3(.97,1.,.83):vec3(.72,.78,.76);
+ float line=1.-smoothstep(.008,.023,edge);
+ rgb=mix(rgb,tint,.78*line);
  }
  if(w<0.)rgb=c;
  outColor=vec4(mix(rgb,haze,smoothstep(8.-storm*5.,48.-storm*30.,length(v))),1.);

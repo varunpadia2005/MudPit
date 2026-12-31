@@ -124,7 +124,7 @@ let f=.98+rand()*.035+min(0,a[1])*.21,k=color(r>size(S.z,p)/3+.14?0x92603d:p<0?0
 let coat=min(1,sand(p)[id(i/3,j/3)]*.95)
 if(coat>0)k=k.map((v,h)=>v*(1-coat)+[.92,.71,.4][h]*coat*f)
 const inside=i*i+j*j<=size(S.z,p)**2
-if(inside&&((progress(S.z,p).grid[id(i/3,j/3)]||0)>=2||done(p)))k=[.32,.31,.27]
+if(inside&&((progress(S.z,p).grid[id(i/3,j/3)]||0)>=2||done(p)))k=[.32,.36,.35]
 quad(a,b,c,d,inside?k:palette[S.z][2],inside?.9:0)}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
@@ -334,10 +334,16 @@ function circle(a,b,r,k){c.fillStyle=k;c.beginPath();c.arc(a,b,r,0,2*PI);c.fill(
 for(let p of [-1,0,1]){
 let a=16*p
 c.fillStyle=unlocked(p)?'#344f42':'#233031';c.fillRect(a-7.85,-7.8,15.7,15.6)
-circle(a,0,4.6,unlocked(p)?['#b9734c','#995f40','#546e7f'][p+1]:'#162225')
+circle(a,0,4.6,unlocked(p)?'#495955':'#162225')
+if(unlocked(p)&&!done(p)){
+ const grid=progress(S.z,p).grid,unit=4.35/(size(S.z,p)+.5)
+ c.fillStyle='#cc8751'
+ for(const q of disk(S.z,p))if(!(grid[q]>=2))
+  c.fillRect(a+(q%31-15.5)*unit,(floor(q/31)-15.5)*unit,unit+.025,unit+.025)
+}
 c.lineWidth=.49;c.strokeStyle='#98f0ac';c.beginPath();c.arc(a,0,4.65,PI/2,PI/2+2*PI*min(1,mined(p)/quota(p)));c.stroke()
 if(p){c.fillStyle=unlocked(p)?'#dec289':'#e77850';c.fillRect(p*8-.65,-1.75,1.3,3.5)}
-c.save();c.scale(1,-1);c.font='bold 2.55px Segoe UI';c.textAlign='center';c.fillStyle='#fff3ce';c.fillText(done(p)?'✓':unlocked(p)?level(p):'×',a,1);c.restore()}
+c.save();c.scale(1,-1);c.font='bold 2.55px Segoe UI';c.textAlign='center';c.fillStyle='#fff3ce';c.fillText(done(p)?'✓':unlocked(p)?level(p):'×',a,unlocked(p)&&!done(p)?7.4:1);c.restore()}
 for(let i of [-1,1]){c.fillStyle=i<0?'#ffbc39':'#51e9f6';c.fillRect(i*5.45-1.5,4.3,3,2.8)}
 if(L(2))circle(diggerX,diggerZ,.66,'#ff8651')
 if(L(3)&&S.bot)circle(S.bot.X,S.bot.Z,.66,'#7ae5ae')
@@ -348,7 +354,7 @@ if(near(-1))return order(S).label
 if(near(1))return 'Tools, equipment and automation'
 if(load>=cap())return L(3)?'Wait for the hauler':'Sell at the gold counter'
 if(count()<2)return 'Find '+(count()?'one more relic for the east gate':'a relic to open the west gate')
-if(!done(p))return (quota(p)-mined(p))+' patches left · $'+50*rate()+' bonus'
+if(!done(p))return Math.floor(100*mined(p)/quota(p))+'% cleared · $'+50*rate()+' bonus'
 let next=[0,-1,1].find(q=>!done(q))
 if(next!=null)return 'Go to '+label(next)+' · '+(quota(next)-mined(next))+' patches left'
 if(S.z<S.open)return 'M · Travel to '+names[S.open]
@@ -369,13 +375,15 @@ for(let i of [-1,1]){
 marker(i*5.45,3.14,5.25,(i<0?'SELL · F':'UPGRADE · B')+'  '+Math.ceil(dist(i))+'m',i<0?'#ffbd39':'#59eafa')
 if(!p||i===p)marker(i*8,3.33,0,p?'Base camp':label(i)+(unlocked(i)?' · ×'+(i<0?2:3):' · '+(i<0?1:2)+' finds'),unlocked(i)?'#9bed87':'#ff9661')}
 html('pins',data.join(''))
-let info=label(p)+' · '+min(mined(p),quota(p))+'/'+quota(p)+' patches  ·  $'+pricePerKg(p)+'/kg'
+const total=quota(p),left=max(0,total-mined(p))
+const remaining=left?left+' of '+total+' patches left':'Pit cleared'
+let info=label(p)+' · $'+pricePerKg(p)+'/kg'
 if(g&&!near(g)){
 let a=p?p*8:g*5.45,b=p?0:4.65
 let angle=Math.atan2(a-x,b-z)-yaw
 info=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/PI)%8+8)%8]+'  '+(p?'Base gate':g<0?'Depot':'Workshop')+' · '+Math.ceil(hypot(a-x,b-z))+'m'
 }
-$('goal').textContent=info
+$('goal').textContent=info+' · '+remaining
 $('fill').style.width=min(100,100*mined(p)/quota(p))+'%'
 $('objective').textContent=objective(p)
 belt();miniMap()
@@ -445,7 +453,8 @@ const width=max(1,floor(innerWidth*ratio)),heightPx=max(1,floor(innerHeight*rati
 if(canvas.width!==width||canvas.height!==heightPx)renderer.setSize(width,heightPx,false)
 if(weatherStep(dt,t,{climate,pit,sand,message,save,$}))dirty=true;update(dt);if(rebuild){build();rebuild=false}if(dirty||changed.size)surface()
 uniforms.time.value=t
-let hit=target&&!S.noRing,ok=hit&&load<cap()&&pit(plot(x))[id(hit[0]-16*plot(x),hit[1])]<17
+const hit=!S.noRing&&target?.every(Number.isFinite)?target:null
+const ok=hit&&load<cap()&&pit(plot(x))[id(hit[0]-16*plot(x),hit[1])]<17
 uniforms.cursorSpot.value=[hit?hit[0]:0,hit?hit[1]:0,hit?stats().radius/3:0,ok?1:0]
 let back=0
 if(S.third){

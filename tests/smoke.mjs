@@ -10,8 +10,17 @@ const page=await browser.newPage()
 const errors=[]
 page.on('pageerror',e=>{console.log(e);errors.push(e.message)})
 page.on('console',m=>{if(m.type()==='error'){console.log(m.text());if(m.text().includes('Shader'))errors.push(m.text())}})
+// Reject invalid shader coordinates before they can flood the pit with the cursor tint.
+await page.addInitScript(()=>{
+ const gl=WebGL2RenderingContext.prototype, upload=gl.uniform4fv
+ gl.uniform4fv=function(location,values,...args){
+  if(!values.every(Number.isFinite)) throw Error('Non-finite shader coordinates')
+  return upload.call(this,location,values,...args)
+ }
+})
 await page.goto('http://localhost:4173/')
 await page.waitForSelector('#zone:not(:empty)')
+await page.getByText(/113 of 113 patches left/).waitFor()
 await page.keyboard.press('Space')
 await page.waitForFunction(()=>document.querySelector('#bag').textContent.includes('1 / 12'))
 await page.reload()
