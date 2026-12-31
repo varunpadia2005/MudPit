@@ -1,3 +1,4 @@
+import {disk,size,cut} from './gameplay/patches.js'
 import {order,deliver} from './systems/contracts'
 import {weatherStep,weatherFX} from './systems/weather'
 import {geometry} from './engine/geometry'
@@ -29,10 +30,17 @@ delete S.bot
 }
 migrate()
 const usage=i=>S.uses?.[i]||0
-const cleared=()=>Object.entries(S.harvest||{}).filter(([k,n])=>n>=targetKg(Number(k.split('_')[0]))).length
+function progress(zone,p){
+ const key=p?zone+'_'+p:zone
+ const total=disk(zone,p).length
+ S.cuts??={}
+ return S.cuts[key]??={grid:{},count:(S.harvest?.[key]||0)>=targetKg(zone)?total:0}
+}
+const complete=(zone,p)=>progress(zone,p).count>=disk(zone,p).length
+const cleared=()=>names.reduce((n,_,i)=>n+[0,-1,1].filter(p=>complete(i,p)).length,0)
 const stats=(i=S.active,r=S.gear[i])=>{
 let [name,,base,mass,speed,radius,force,paint,style]=equipment[i]
-return {name,paint,style,mass:mass+r,speed:speed*(1+r*.075),radius:radius+r*.055,force:force+r*.14}}
+return {name,paint,style,mass:mass+r,speed:speed*(1+r*.075),radius:radius+r*.35,force:force+r*.52}}
 const gearCost=i=>Math.ceil(equipment[i][2]*(S.gear[i]<0?1.6:1.42**S.gear[i]))
 function gearGate(i){
 if(S.gear[i]>=0){
@@ -66,9 +74,9 @@ const pitKey=p=>p?S.z+'_'+p:S.z
 const pit=p=>S.pits[pitKey(p)]??=Array(961).fill(0)
 const label=p=>p?sites[S.z][p<0?0:1]:names[S.z]
 const level=p=>S.z*3+(p<0?2:p?3:1)
-const quota=()=>targetKg(S.z)
-const mined=p=>S.harvest?.[pitKey(p)]||0
-const done=p=>mined(p)>=quota()
+const quota=p=>disk(S.z,p).length
+const mined=p=>progress(S.z,p).count
+const done=p=>mined(p)>=quota(p)
 const pricePerKg=p=>rate()*(p<0?2:p?3:1)
 const dist=i=>hypot(x-i*5.45,z-4.65)
 const near=i=>dist(i)<1.75
@@ -76,12 +84,12 @@ let guide=0,drag=null,diggerX=0,diggerZ=0,confetti=[]
 const id=(X,Z)=>Math.round(X*3)+15+31*(15+Math.round(Z*3))
 function height(X,Z){
 let p=plot(X);X-=p*16
-let r=hypot(X,Z);if(r>=4.34)return 0
+let r=hypot(X,Z);if(r>=size(S.z,p)/3+.24)return 0
 const u=X*3+15,v=Z*3+15,i=floor(u),j=floor(v),a=u-i,b=v-j
 const d=pit(p),s=sand(p),k=i+j*31
 const h=q=>s[q]-d[q]
 const smooth=(1-b)*((1-a)*h(k)+a*h(k+1))+b*((1-a)*h(k+31)+a*h(k+32))
-return (.065+.023*sin(X*3+Z)*cos(Z*3)+.009*sin(X*7-Z*3)+.09*smooth)*min(1,(4.34-r)*2)}
+return (.065+.023*sin(X*3+Z)*cos(Z*3)+.009*sin(X*7-Z*3)+.09*smooth)*min(1,(size(S.z,p)/3+.24-r)*2)}
 
 async function toggleScreen(){
 try{
@@ -111,14 +119,16 @@ let point=(i,j)=>grid[(i+14)*29+j+14]
 for(let i=-14;i<14;i++)for(let j=-14;j<14;j++){
 let r=hypot(i+.5,j+.5)/3
 let a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j)
-let f=.98+rand()*.035+min(0,a[1])*.21,k=color(r>4.45?0x92603d:p<0?0x99532c:p?0x504037:0x79442b).map(v=>v*f)
+let f=.98+rand()*.035+min(0,a[1])*.21,k=color(r>size(S.z,p)/3+.14?0x92603d:p<0?0x99532c:p?0x504037:0x79442b).map(v=>v*f)
 let coat=min(1,sand(p)[id(i/3,j/3)]*.95)
 if(coat>0)k=k.map((v,h)=>v*(1-coat)+[.92,.71,.4][h]*coat*f)
-quad(a,b,c,d,r>4.66?palette[S.z][2]:k,r<4.45?.9:0)}
+const inside=i*i+j*j<=size(S.z,p)**2
+if(inside&&((progress(S.z,p).grid[id(i/3,j/3)]||0)>=2||done(p)))k=[.32,.31,.27]
+quad(a,b,c,d,inside?k:palette[S.z][2],inside?.9:0)}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
 function enter(i){if(i>S.open)return;guide=0;impact=null;S.z=i;diggerX=diggerZ=0;confetti=[];if(S.bot){S.bot.X=-5.45;S.bot.Z=4.5}x=0;z=-5;y=1.62;yaw=0;pitch=-.32;physics.reset();tracks=[];dirty=true;build();resume();save()}
-function seek(){for(let r=.15;r<8.5;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<4.18?[X,Z]:null}return null}
+function seek(){for(let r=.15;r<8.5;r+=.08){let X=x+sin(yaw)*cos(pitch)*r,Z=z+cos(yaw)*cos(pitch)*r;if(y+sin(pitch)*r<=height(X,Z))return plot(X)===plot(x)&&hypot(X-16*plot(X),Z)<size(S.z,plot(x))/3+.16?[X,Z]:null}return null}
 let returning=0
 function sell(){
 if(!near(-1)){guide=-1;return message('Follow the gold marker to the depot')}
@@ -126,23 +136,26 @@ let n=S.bag+(S.stock||0)
 if(!n)return message('No mud to sell')
 S.cash+=n;S.bag=S.stock=S.load=load=0;guide=0
 hold=false;drag=null;hover=null;keys={};swing=0;nextHUD=0
-returning=.32
+returning=reduced.matches?.001:.32
 message('Mud sold  +$'+n+deliver(S,n));beep(880,.25);save()}
 let load=S.load||0
 function dig(X,Z,robot=false){
 if(!robot&&load>=cap()){guide=-1;return}
 let p=plot(X),depth=pit(p),k=id(X-p*16,Z)
-if(!unlocked(p)||hypot(X-16*p,Z)>4.18)return
-if(depth[k]>=17)return
+if(!unlocked(p)||hypot(X-16*p,Z)>size(S.z,p)/3+.16)return
+if(depth[k]>=17&&done(p))return
+const prior=done(p),record=progress(S.z,p)
 S.excavated??={}
 S.excavated[S.z]??=[-1,0,1].reduce((sum,side)=>sum+pit(side).reduce((a,b)=>a+max(0,b),0),0)
 let bonus=climate().phase===3&&(sand(p)[k]>.01||depth[k]<0),toolStats=stats(),amount=robot?L(2)*2:min(cap()-load,toolStats.mass),h=height(X,Z)
-const radius=robot?2.65:toolStats.radius
+const radius=robot?2+.45*L(2):toolStats.radius
 const fx=X*3-p*48+15,fz=Z*3+15
 for(let i=max(0,floor(fx-radius));i<=min(30,fx+radius);i++){
  for(let j=max(0,floor(fz-radius));j<=min(30,fz+radius);j++){
   const q=i+j*31,r2=((i-fx)**2+(j-fz)**2)/(radius*radius)
   if(r2>=1)continue
+  if(!prior&&(i-15)**2+(j-15)**2<=size(S.z,p)**2)
+    record.count+=cut(record.grid,q,(1-r2)*(robot?.55+L(2)*.25:toolStats.force))
   depth[q]=min(17,depth[q]+(1-r2)**2*(robot?.48:toolStats.force)*.82)
  }
 }
@@ -154,8 +167,13 @@ physics.eject(X,h,Z)
 if(!robot){S.uses??={};S.uses[S.active]=usage(S.active)+1
 if(usage(S.active)===practice[S.gear[S.active]])message(stats().name+' upgrade ready · Workshop')}
 S.harvest??={}
-let prior=done(p)
-S.harvest[pitKey(p)]=mined(p)+amount
+
+S.harvest[pitKey(p)]=(S.harvest[pitKey(p)]||0)+amount
+if(!robot){
+ const day=new Date().toISOString().slice(0,10)
+ if(S.daily?.day!==day)S.daily={day,kg:0}
+ S.daily.kg+=amount
+}
 if(!prior&&done(p)){
 for(let j=0;j<56;j++)confetti.push([16*p+4*cos(j),.25,4*sin(j),3+R()*5,0])
 S.cash+=50*rate();message(label(p)+' complete!  +$'+50*rate());beep(980)}
@@ -213,7 +231,7 @@ box(c[0],c[1],c[2],.12,.17,.03,c[0]%1>.35?0x3cefea:0xffd146,c[4]*7,-1)}
 confetti=confetti.filter(c=>c[1]>0)
 helpers(dt)
 if(L(2)){
-let r=2.1+1.65*sin(t*.17),unit={X:diggerX,Z:diggerZ}
+let r=size(S.z,plot(x))/3*(.55+.44*sin(t*.37)),unit={X:diggerX,Z:diggerZ}
 steer(unit,16*plot(x)+r*sin(t*.65),r*cos(t*.65),dt*4.6)
 let A=diggerX=unit.X,B=diggerZ=unit.Z,h=height(A,B)
 box(A,h+.45,B,1,.45,.8,0xf8a32a);box(A,h+.76,B,.65,.32,.55,0x365260);box(A,h+.79,B-.29,.46,.08,.05,0x6bffff,0,-1)
@@ -222,8 +240,20 @@ round(A,h,B,.32,.45,.32,0x76858b,.5,6,true)
 if(hypot(A-16*plot(A),B)<4.15&&(auto-=dt)<=0){auto=2/(1+.32*(L(2)-1));dig(A,B,true)}}
 if(L(4)){let a=x+1.4*cos(yaw)+1.7*sin(yaw),b=z+1.7*cos(yaw)-1.4*sin(yaw),h=height(a,b)+.33+.035*sin(t*6)
 box(a,h,b,.58,.42,.64,0xd47b31);box(a,h+.25,b-.26,.59,.48,.44,0xe4973e);box(a,h+.14,b-.51,.36,.21,.14,0xffe5ae);box(a,h+.21,b-.6,.12,.09,.1,0x20191a);for(let i of [-1,1]){box(a+i*.15,h+.3,b-.49,.065,.085,.05,0x1b1719);box(a+i*.21,h+.55,b-.27,.14,.2,.14,0x693827,i*.2);box(a+i*.19,h-.21,b,.14,.2,.32,0xffecc9)}}
-weatherFX(climate().phase,x,z,t,tri,scale<.8||S.eco)
+if(!reduced.matches)weatherFX(climate().phase,x,z,t,tri,scale<.8||S.eco)
+if(S.third){
+ const base=y-1.62
+ box(x,base+.91,z,.56,.68,.35,0x176777,yaw)
+ box(x,base+1.4,z,.38,.38,.38,0xbd7745,yaw)
+ box(x,base+1.63,z,.52,.16,.54,0xf6b52e,yaw)
+ for(const side of [-1,1]){
+  const dx=side*cos(yaw),dz=-side*sin(yaw)
+  box(x+.16*dx,base+.31,z+.16*dz,.23,.62,.26,0x263348,yaw)
+  box(x+.38*dx,base+.94,z+.38*dz,.18,.56,.22,0xd88b32,yaw)
+ }
+}
 moving=upload(moving);draw(moving)
+if(S.third)return
 renderer.clearDepth()
 let swingAngle=sin(swing*PI),a=.74-swingAngle*.43,b=-.29+.03*sin(walk)-swingAngle*.28
 let steel=stats().paint,rank=S.gear[S.active],type=S.active
@@ -299,7 +329,7 @@ for(let p of [-1,0,1]){
 let a=16*p
 c.fillStyle=unlocked(p)?'#344f42':'#233031';c.fillRect(a-7.85,-7.8,15.7,15.6)
 circle(a,0,4.6,unlocked(p)?['#b9734c','#995f40','#546e7f'][p+1]:'#162225')
-c.lineWidth=.49;c.strokeStyle='#98f0ac';c.beginPath();c.arc(a,0,4.65,PI/2,PI/2+2*PI*min(1,mined(p)/quota()));c.stroke()
+c.lineWidth=.49;c.strokeStyle='#98f0ac';c.beginPath();c.arc(a,0,4.65,PI/2,PI/2+2*PI*min(1,mined(p)/quota(p)));c.stroke()
 if(p){c.fillStyle=unlocked(p)?'#dec289':'#e77850';c.fillRect(p*8-.65,-1.75,1.3,3.5)}
 c.save();c.scale(1,-1);c.font='bold 2.55px Segoe UI';c.textAlign='center';c.fillStyle='#fff3ce';c.fillText(done(p)?'✓':unlocked(p)?level(p):'×',a,1);c.restore()}
 for(let i of [-1,1]){c.fillStyle=i<0?'#ffbc39':'#51e9f6';c.fillRect(i*5.45-1.5,4.3,3,2.8)}
@@ -312,9 +342,9 @@ if(near(-1))return order(S).label
 if(near(1))return 'Tools, equipment and automation'
 if(load>=cap())return L(3)?'Wait for the hauler':'Sell at the gold counter'
 if(count()<2)return 'Find '+(count()?'one more relic for the east gate':'a relic to open the west gate')
-if(!done(p))return (quota()-mined(p))+' kg left · $'+50*rate()+' bonus'
+if(!done(p))return (quota(p)-mined(p))+' patches left · $'+50*rate()+' bonus'
 let next=[0,-1,1].find(q=>!done(q))
-if(next!=null)return 'Go to '+label(next)+' · '+(quota()-mined(next))+' kg left'
+if(next!=null)return 'Go to '+label(next)+' · '+(quota(next)-mined(next))+' patches left'
 if(S.z<S.open)return 'M · Travel to '+names[S.open]
 if(S.open===7)return count()<5?'Find the remaining Core relics':count(7,true)<5?'E · Restore the Core relics':cleared()<24?'M · Finish earlier pits':'M · Choose your ending'
 if(count()<3)return 'Find a third relic for the next region'
@@ -333,14 +363,14 @@ for(let i of [-1,1]){
 marker(i*5.45,3.14,5.25,(i<0?'SELL · F':'UPGRADE · B')+'  '+Math.ceil(dist(i))+'m',i<0?'#ffbd39':'#59eafa')
 if(!p||i===p)marker(i*8,3.33,0,p?'Base camp':label(i)+(unlocked(i)?' · ×'+(i<0?2:3):' · '+(i<0?1:2)+' finds'),unlocked(i)?'#9bed87':'#ff9661')}
 html('pins',data.join(''))
-let info=label(p)+' · '+min(mined(p),quota())+'/'+quota()+' kg  ·  $'+pricePerKg(p)+'/kg'
+let info=label(p)+' · '+min(mined(p),quota(p))+'/'+quota(p)+' patches  ·  $'+pricePerKg(p)+'/kg'
 if(g&&!near(g)){
 let a=p?p*8:g*5.45,b=p?0:4.65
 let angle=Math.atan2(a-x,b-z)-yaw
 info=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/PI)%8+8)%8]+'  '+(p?'Base gate':g<0?'Depot':'Workshop')+' · '+Math.ceil(hypot(a-x,b-z))+'m'
 }
 $('goal').textContent=info
-$('fill').style.width=min(100,100*mined(p)/quota())+'%'
+$('fill').style.width=min(100,100*mined(p)/quota(p))+'%'
 $('objective').textContent=objective(p)
 belt();miniMap()
 let age=impact?t-impact.at:99
@@ -367,7 +397,7 @@ let A=(keys.KeyW||0)-(keys.KeyS||0),B=(keys.KeyD||0)-(keys.KeyA||0),v=dt*(keys.S
 movePlayer((A*sin(yaw)+B*cos(yaw))*v,(A*cos(yaw)-B*sin(yaw))*v)
 if(guide&&near(guide))guide=0
 if(A||B){walk+=v*5;if(walk>step){step=walk+3;if(hypot(x-plot(x)*16,z)<4.3)tracks.push([x+.11*cos(yaw)*(tracks.length%2?1:-1),z]);if(tracks.length>24)tracks.shift()}}
-y+=(1.62+height(x,z)+.036*sin(walk)-y)*min(1,dt*12)
+y+=(1.62+height(x,z)+(reduced.matches?0:.036*sin(walk))-y)*min(1,dt*12)
 target=seek();if((hold||keys.Space)&&!swing&&target){swing=1;dig(...target)}
 if(notice>0&&(notice-=dt)<=0)$('toast').textContent=''
 if(t<nextHUD)return
@@ -381,12 +411,19 @@ html('bag','<small>'+stats().name+' +'+r+' · $'+S.bag+'</small>'+load+' / '+cap
 html('museum','E · Museum'+(dirtyFind?' <strong>●</strong>':''))
 navigation()
 }
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let last=0,nextHUD=0,scale=1,frames=0,elapsed=0
+const samples=[]
 function frame(now){
 const delta=now-last
 if(delta<(S.eco?32:15.8)){requestAnimationFrame(frame);return}
 const dt=min(.08,delta/1000);last=now
 if(!panel){
+samples.push(delta)
+if(samples.length===300){
+ console.info({event:'frame_ms',p95:Math.round(samples.sort((a,b)=>a-b)[284])})
+ samples.length=0
+}
 if((elapsed+=delta)>1400){
 const mean=elapsed/(frames+1)
 if(mean>29)scale=max(.55,scale-.15)
@@ -400,7 +437,8 @@ if(weatherStep(dt,t,{climate,pit,sand,message,save,$}))dirty=true;update(dt);if(
 uniforms.time.value=t
 let hit=target&&!S.noRing,ok=hit&&load<cap()&&pit(plot(x))[id(hit[0]-16*plot(x),hit[1])]<17
 uniforms.cursorSpot.value=[hit?hit[0]:0,hit?hit[1]:0,hit?stats().radius/3:0,ok?1:0]
-uniforms.eye.value=[x,y,z];uniforms.rot.value=[cos(yaw),sin(yaw),cos(pitch),sin(pitch)];uniforms.aspect.value=innerWidth/innerHeight
+const back=S.third?2.6:0
+uniforms.eye.value=[x-back*sin(yaw)*cos(pitch),y-back*sin(pitch),z-back*cos(yaw)*cos(pitch)];uniforms.rot.value=[cos(yaw),sin(yaw),cos(pitch),sin(pitch)];uniforms.aspect.value=innerWidth/innerHeight
 let phase=climate().phase
 uniforms.storm.value=[0,1,.25,.53][phase]
 uniforms.sky.value=color([palette[S.z][0],0xa8693e,0x697888,0x35485f][phase])
@@ -410,13 +448,13 @@ requestAnimationFrame(frame)}
 
 function resume(){nextHUD=0;panel='';$('overlay').innerHTML='';keys={};hold=false}
 
-const upgrades=['','Bucket','Digger','Hauler','Scout · companion','Restorer · double rewards','Survey drone'],costs=[0,22,4400,9900,180,250,21000],limits=[0,10,6,6,1,1,6]
-const botReq={2:15,3:18,6:21}
+const upgrades=['','Bucket','Digger','Hauler','Scout · companion','Restorer · double rewards','Survey drone'],costs=[0,22,115,620,180,250,21000],limits=[0,10,6,6,1,1,6]
+const botReq={2:2,3:5,6:10}
 function machineGate(i){
 if(L(i))return ''
 if(i===5&&!S.open)return 'Unlock Old Farm'
 if(botReq[i]&&cleared()<botReq[i])return 'Clear '+botReq[i]+' pits'
-if(i===2&&S.gear[5]<4)return 'Mud vacuum +4'
+
 if(i===3&&L(2)<3)return 'Digger Lv 3'
 if(i===6&&L(3)<3)return 'Hauler Lv 3'
 return ''}
@@ -433,7 +471,7 @@ let rank=S.gear[i],r=max(0,rank),a=stats(i,r),gate=gearGate(i),price=gearCost(i)
 let desc=(i+1)+' · '+name+' <strong>'+(rank<0?'':rank===6?'MAX':'+'+rank)+'</strong><small>'+a.style+' · '+a.mass+' kg · '+a.speed.toFixed(1)+'/s</small>'
 let action=(rank>=0?btn(i===S.active?'Equipped':'Equip','equip('+i+')',i===S.active):'')+(gate||(rank<6?btn((rank<0?'Buy':'Upgrade')+' $'+price,'gearBuy('+i+')',price>S.cash):''))
 return row(desc,'<span>'+action+'</span>')}).join('')
-return html+(tabIndex===2?'<p>First clear 15 pits and build a +4 vacuum. Diggers stockpile, haulers deliver to the depot, and survey drones boost the marked soil.</p>':'<p>Increase carrying capacity and restoration rewards.</p>')+(tabIndex===2?[2,3,6]:[1,4,5]).map(i=>{
+return html+(tabIndex===2?'<p>Clear two pits for a digger. Diggers stockpile, haulers deliver to the depot, and survey drones boost the marked soil.</p>':'<p>Increase carrying capacity and restoration rewards.</p>')+(tabIndex===2?[2,3,6]:[1,4,5]).map(i=>{
 let r=L(i),gate=machineGate(i)
 let effect={1:cap()+' kg capacity',2:2*r+' kg per cut',3:(4+r*1.4).toFixed(1)+' m/s',6:(2+r)+'× · '+scanRadius().toFixed(2)+' m radius'}[i]
 return row(upgrades[i]+' <strong>'+r+'/'+limits[i]+'</strong>'+(r&&effect?'<small>'+effect+'</small>':''),gate||btn(r===limits[i]?'Max':(r?'Upgrade':'Buy')+' $'+price(i),'buy('+i+')',r===limits[i]||S.cash<price(i)))}).join('')}
@@ -442,12 +480,12 @@ if(name==='Workshop'&&!near(1)){guide=1;return message('Follow the blue marker t
 guide=0;hover=null;drag=null;panel=name;hold=false;keys={};document.exitPointerLock?.()
 let row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>',btn=(s,f,d=false)=>'<button '+(d?'disabled':'')+' onclick="'+f+'">'+s+'</button>'
 if(name==='Workshop')content=catalogue(row,btn)
-if(name==='Map')content='<p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>Math.min(S.harvest?.[p?i+'_'+p:i]||0,targetKg(i))).join(' / ')+' kg · target '+(targetKg(i))+'</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
+if(name==='Map')content='<p>'+document.body.dataset.daily+' · '+(S.daily?.day===new Date().toISOString().slice(0,10)?S.daily.kg:0)+' kg dug</p><p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>progress(i,p).count+'/'+disk(i,p).length).join(' · ')+' patches</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
 if(name==='Museum')content='<p>'+Object.values(S.found).filter(n=>n===2).length+'/40 restored · '+names[S.z]+' collection</p>'+relics.map((v,i)=>floor(i/5)!=S.z?'':row(S.found[i]?v:'Hidden find '+(i%5+1),S.found[i]===2?'<b>Restored</b>':S.found[i]?btn('Wash','wash('+i+')'):'Buried')).join('')+'<p>'+(count(S.z,true)==5?lore[S.z]:'Keep digging to uncover the full story.')+'</p>'+ (count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
-if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>Press G for fullscreen. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Click or hold Space to dig. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.25" max="2" step="0.05" value="'+(S.sensitivity||1)+'" oninput="S.sensitivity=Number(this.value)" onchange="save()">')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
+if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>V switches cameras. G toggles fullscreen. Dig every brown patch until it turns grey. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Click or hold Space to dig. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.25" max="2" step="0.05" value="'+(S.sensitivity||1)+'" oninput="S.sensitivity=Number(this.value)" onchange="save()">')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
 $('overlay').innerHTML='<article><small>The Mud Pit &nbsp; / &nbsp; $'+S.cash+'</small><h1>'+name+'</h1>'+content+'<br><button class="gold" onclick="resume()">Back to pit</button></article>'}
 function resetGame(){if(confirm('Erase this save and start again?')){S=fresh();migrate();load=0;enter(0)}}
-function ready(){return count(S.open)>=3&&[0,-1,1].every(p=>(S.harvest?.[p?S.open+'_'+p:S.open]||0)>=targetKg(S.open))}
+function ready(){return count(S.open)>=3&&[0,-1,1].every(p=>complete(S.open,p))}
 function travel(){let cost=100*2**S.open;if(S.cash>=cost&&ready()&&S.open<7){S.cash-=cost;enter(++S.open);message(names[S.z]+'  ·  $'+rate()+' per kg')}}
 function finish(){if(cleared()<24)return message('Complete all 24 pits first');menu('The last dig',['Sell the Core','Seal the pit','Wake the town','Return all 40 treasures'].map((v,i)=>'<div class="row"><button '+(i===3&&Object.values(S.found).filter(n=>n===2).length!==40?'disabled':'')+' onclick="ending('+i+')">'+v+'</button></div>').join(''))}
 function ending(i){if(!S.end.includes(i))S.end.push(i);save();menu(['The buyer','Still earth','Homecoming','The keeper'][i],'<p>'+['A briefcase arrives. By dawn the yard is gone. A new deed for $100 waits in your mailbox.','You lay down the shovel. The heartbeat resumes, softer now. Wildflowers cover the fence.','The engine turns. A train rises into the sunrise, full of people who remember your name.','Each treasure clicks into place. The town unfolds above the soil. Your museum becomes its first home.'][i]+'</p><strong>Ending '+(i+1)+' of 4</strong>')}
@@ -512,12 +550,20 @@ e.preventDefault()
 let k=e.deltaMode?15:1
 look(k*e.deltaX,k*e.deltaY)
 },{passive:false})
+function camera(){
+ S.third=!S.third
+ $('camera').textContent=S.third?'TPP':'FPP'
+ save()
+}
+$('camera').onclick=camera
+$('camera').textContent=S.third?'TPP':'FPP'
 window.onkeydown=e=>{
 let k=e.code
 if(e.repeat){if(k==='Space')e.preventDefault();return}
 if(k==='Escape'||(panel&&k==='KeyP')){guide=0;return resume()}
 if(panel)return
 if(k==='Space'){e.preventDefault();scoop()}
+if(k==='KeyV'&&!e.repeat)return camera()
 if(k==='KeyG')return toggleScreen()
 if(k==='KeyL')return lock()
 if(/^Digit[1-6]$/.test(k))return equip(Number(k.slice(-1))-1)

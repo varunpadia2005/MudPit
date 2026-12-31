@@ -1,4 +1,9 @@
 const {sin,min,max,random:R}=Math
+const cells=[]
+for(let k=0;k<961;k++){
+ const i=k%31-15,j=Math.floor(k/31)-15
+ if(i*i+j*j<=169)cells.push({k,offset:i*.48+j*.23,deposit:0})
+}
 export function weatherStep(dt,t,{climate,pit,sand,message,save,$}){
 let w=climate()
 w.left-=dt
@@ -12,12 +17,11 @@ if($('weather').textContent!==label)$('weather').textContent=label
 if((w.tick+=dt)<1)return
 w.tick=0
 if(!rain&&!wind)return
+if(wind)for(const cell of cells)cell.deposit=.075*(1+.65*sin(cell.offset+t*.3))
 for(let p of [-1,0,1]){
 let d=pit(p),a=sand(p)
-for(let k=0;k<961;k++){
-let i=k%31-15,j=Math.floor(k/31)-15
-if(i*i+j*j>169)continue
-if(wind)a[k]=min(2,a[k]+.075*(1+.65*sin(i*.48+j*.23+t*.3)))
+for(const {k,deposit} of cells){
+if(wind)a[k]=min(2,a[k]+deposit)
 else{
 let soak=min(a[k],.16)
 a[k]-=soak

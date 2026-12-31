@@ -39,7 +39,9 @@ export function graphics(canvas:HTMLCanvasElement){
 // Bake the Blender assembly into the existing world batch in game coordinates.
 export async function loadRig(){
   const parts:{points:number[][],color:number}[]=[]
-  const {scene}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'pump.glb')
+  const response=await fetch(import.meta.env.BASE_URL+'pump.glb',{signal:AbortSignal.timeout(8000)})
+  if(!response.ok)throw Error('Pump unavailable')
+  const {scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'')
   scene.updateMatrixWorld(true)
   scene.traverse(obj=>{
     if(!(obj instanceof T.Mesh))return

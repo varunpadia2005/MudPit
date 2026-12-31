@@ -1,7 +1,7 @@
 name: Game build
 on:
   push:
-    branches: [main, engine-v2]
+    branches: [main, engine-v2, audit-mudpit]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,8 @@ jobs:
       - run: npm test && npm run check
       - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: npm run models && npm run build
+      - run: |
+          if grep -rEl '(^|[^[:alnum:]_])(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{32,})([^[:alnum:]_]|$)' src dist; then exit 1; fi
       - run: google-chrome --version
       - run: npm run smoke
       - uses: actions/upload-artifact@v4
