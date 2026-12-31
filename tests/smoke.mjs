@@ -23,6 +23,21 @@ await page.waitForSelector('#zone:not(:empty)')
 await page.getByText(/113 of 113 patches left/).waitFor()
 await page.keyboard.press('Space')
 await page.waitForFunction(()=>document.querySelector('#bag').textContent.includes('1 / 12'))
+// The HUD updates before the debounced IndexedDB transaction commits.
+await page.waitForFunction(async()=>{
+ const db=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open('mudpit')
+  r.onsuccess=()=>resolve(r.result)
+  r.onerror=()=>reject(r.error)
+ })
+ try{
+  return await new Promise((resolve,reject)=>{
+   const read=db.transaction('campaign').objectStore('campaign').get('active')
+   read.onsuccess=()=>resolve(read.result?.load===1)
+   read.onerror=()=>reject(read.error)
+  })
+ }finally{db.close()}
+},null,{polling:150,timeout:10000})
 await page.reload()
 await page.waitForFunction(()=>document.querySelector('#bag').textContent.includes('1 / 12'))
 await page.keyboard.press('v')

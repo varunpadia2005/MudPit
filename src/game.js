@@ -185,7 +185,7 @@ let m=count(),total=S.excavated[S.z]+=(robot?.48:toolStats.force)*6
 if(m<5&&total>=[23,145,390,780,1360][m]*(1+S.z*.32)){
 let n=S.z*5+m;S.found[n]=1;message('Unearthed '+relics[n]+'!  ·  E to wash');beep(1250,.45)}
 if(count()!==m&&m<2){rebuild=true;message(relics[S.z*5+m]+' found!  '+label(m?1:-1)+' gate opened')}
-save()}
+if(!robot&&load===amount)flush();else save()}
 const scanRadius=()=>1.1+.25*L(6)
 let scanX=0,scanZ=0
 function steer(bot,tx,tz,speed){
