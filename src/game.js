@@ -382,11 +382,17 @@ html('museum','E · Museum'+(dirtyFind?' <strong>●</strong>':''))
 navigation()
 }
 let last=0,nextHUD=0,scale=1,frames=0,elapsed=0
+const samples=[]
 function frame(now){
 const delta=now-last
 if(delta<(S.eco?32:15.8)){requestAnimationFrame(frame);return}
 const dt=min(.08,delta/1000);last=now
 if(!panel){
+samples.push(delta)
+if(samples.length===300){
+ console.info({event:'frame_ms',p95:Math.round(samples.sort((a,b)=>a-b)[284])})
+ samples.length=0
+}
 if((elapsed+=delta)>1400){
 const mean=elapsed/(frames+1)
 if(mean>29)scale=max(.55,scale-.15)
@@ -442,7 +448,7 @@ if(name==='Workshop'&&!near(1)){guide=1;return message('Follow the blue marker t
 guide=0;hover=null;drag=null;panel=name;hold=false;keys={};document.exitPointerLock?.()
 let row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>',btn=(s,f,d=false)=>'<button '+(d?'disabled':'')+' onclick="'+f+'">'+s+'</button>'
 if(name==='Workshop')content=catalogue(row,btn)
-if(name==='Map')content='<p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>Math.min(S.harvest?.[p?i+'_'+p:i]||0,targetKg(i))).join(' / ')+' kg · target '+(targetKg(i))+'</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
+if(name==='Map')content='<p>'+document.body.dataset.daily+'</p><p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>Math.min(S.harvest?.[p?i+'_'+p:i]||0,targetKg(i))).join(' / ')+' kg · target '+(targetKg(i))+'</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
 if(name==='Museum')content='<p>'+Object.values(S.found).filter(n=>n===2).length+'/40 restored · '+names[S.z]+' collection</p>'+relics.map((v,i)=>floor(i/5)!=S.z?'':row(S.found[i]?v:'Hidden find '+(i%5+1),S.found[i]===2?'<b>Restored</b>':S.found[i]?btn('Wash','wash('+i+')'):'Buried')).join('')+'<p>'+(count(S.z,true)==5?lore[S.z]:'Keep digging to uncover the full story.')+'</p>'+ (count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
 if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>Press G for fullscreen. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Click or hold Space to dig. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.25" max="2" step="0.05" value="'+(S.sensitivity||1)+'" oninput="S.sensitivity=Number(this.value)" onchange="save()">')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
 $('overlay').innerHTML='<article><small>The Mud Pit &nbsp; / &nbsp; $'+S.cash+'</small><h1>'+name+'</h1>'+content+'<br><button class="gold" onclick="resume()">Back to pit</button></article>'}
