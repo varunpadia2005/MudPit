@@ -40,5 +40,21 @@ await page.waitForFunction(()=>document.querySelector('#depot').textContent.incl
 await page.keyboard.up('w')
 await page.keyboard.press('Space')
 await page.waitForFunction(()=>document.querySelector('#bag').textContent.includes('1 / 12'))
+// Corrupt only the disposable test profile, then recover its previous campaign.
+await page.route('**/restore-test',route=>route.fulfill({contentType:'text/html',body:'<p>Recovery test</p>'}))
+await page.goto('http://localhost:4173/restore-test')
+await page.evaluate(async()=>{
+  const db=await new Promise(resolve=>{const r=indexedDB.open('mudpit');r.onsuccess=()=>resolve(r.result)})
+  const tx=db.transaction('campaign','readwrite'),store=tx.objectStore('campaign')
+  const backup=store.get('backup')
+  store.put({},'active')
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=reject})
+  if(!backup.result) throw Error('Missing backup')
+  db.close()
+})
+const recovery=page.waitForEvent('console',{predicate:m=>m.type()==='warning'&&m.text().includes('save_restored'),timeout:10000})
+await page.goto('http://localhost:4173/')
+await recovery
+await page.waitForSelector('#zone:not(:empty)')
 assert.deepEqual(errors,[])
 }finally{await browser.close();server.httpServer.close()}
