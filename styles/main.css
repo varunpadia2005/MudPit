@@ -63,3 +63,8 @@ article .next,article .preview{display:block;color:#8de7bf;margin-top:5px;line-h
 @media(max-height:530px){#treasure{font-size:11px;margin-top:3px;padding:3px}}
 
 #exhibit{width:100%;display:block;cursor:grab;touch-action:none;border-radius:16px;border:1px solid #ffe59540}#exhibit:active{cursor:grabbing}article h3{color:#f8d793}
+
+article .batch,article details{margin:10px 0;padding:14px;border-radius:13px;background:#0c2027;border:1px solid #ba93ff50}
+article .batch strong{color:#ffdc90}article .batch small{margin:6px 0}
+article summary{cursor:pointer;color:#d5bdff;font-weight:800}
+article details[open] summary{padding-bottom:10px}
