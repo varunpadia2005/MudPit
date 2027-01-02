@@ -101,5 +101,15 @@ const recovery=page.waitForEvent('console',{predicate:m=>m.type()==='warning'&&m
 await page.goto('http://localhost:4173/')
 await recovery
 await page.waitForSelector('#zone:not(:empty)')
+// Simulate an existing completed pit in this disposable browser profile.
+await page.evaluate(()=>{window.S.cuts[0].count=113})
+await page.keyboard.press('e')
+await page.getByText(/Courier bicycle/).first().waitFor()
+await page.getByRole('button',{name:'Restore',exact:true}).first().click()
+await page.getByRole('button',{name:'Restore & display'}).click()
+await page.getByRole('button',{name:'On display'}).waitFor()
+await page.keyboard.press('Escape')
+await page.reload()
+await page.waitForFunction(()=>window.S?.display===1&&window.S.cuts[0].restored)
 assert.deepEqual(errors,[])
 }finally{await browser.close();server.httpServer.close()}

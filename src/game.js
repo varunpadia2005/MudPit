@@ -1,3 +1,4 @@
+import {finds,sideFor,restore,place,paint} from './world/buried.js'
 import {unlocks,locate,claim} from './gameplay/treasure.js'
 import {parts,tracks as upgradeTracks,ranks,statsFor,cost,improve,lookRate} from './gameplay/upgrades.js'
 import {disk,size,cut} from './gameplay/patches.js'
@@ -12,7 +13,13 @@ const $=id=>document.getElementById(id),canvas=$('world')
 export function start({renderer,batch,draw,uniforms},physics,storage,rig){
 const geo=geometry(batch)
 const {box,round,quad,tri,upload,color,rand,reseed}=geo
-function build(){environment(geo,S,unlocked,rig);scene=upload(scene)}
+function build(){environment(geo,S,unlocked,rig)
+if(S.display&&finds[S.display-1]){
+ box(0,.34,6.45,2.1,.68,1.8,0x223d39)
+ box(0,.71,6.45,2.18,.07,1.88,0xfac358)
+ place(geo,S.display-1,0,.75,6.45,.86,.86,false)
+}
+scene=upload(scene)}
 
 quad([-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],0)
 let skybuf=upload(),scene,ground=[],moving,tool
@@ -136,6 +143,14 @@ if(coat>0)k=k.map((v,h)=>v*(1-coat)+[.92,.71,.4][h]*coat*f)
 const inside=i*i+j*j<=size(S.z,p)**2
 if(inside&&((progress(S.z,p).grid[id(i/3,j/3)]||0)>=2||done(p)))k=[.32,.36,.35]
 quad(a,b,c,d,inside?k:palette[S.z][2],inside?.9:0)}
+const record=progress(S.z,p),fraction=record.count/quota(p)
+if(unlocked(p)&&!record.restored&&fraction>0){
+ const width=size(S.z,p)/3*.66
+ // Keep the lowest point hidden until the final patch is cleared.
+ const base=fraction>=1?.36:-.58+.52*fraction
+ if(fraction>=1)box(p*16,-.72,0,width*1.95,2.16,width*1.6,0x36504d)
+ place(geo,level(p)-1,p*16,base,0,width,fraction>=1?width*.75:.38,true)
+}
 ground[p+1]=upload(ground[p+1])}
 changed.clear();dirty=false}
 let hunt=null,rushUntil=0
@@ -219,7 +234,7 @@ if(!robot){
 }
 if(!prior&&done(p)){
 for(let j=0;j<56;j++)confetti.push([16*p+4*cos(j),.25,4*sin(j),3+R()*5,0])
-S.cash+=50*rate();message(label(p)+' complete!  +$'+50*rate());beep(980)}
+S.cash+=50*rate();message('Found '+finds[level(p)-1]+' · E to restore · +$'+50*rate());beep(980)}
 if(depth.reduce((a,b)=>a+b,0)>5600){
 for(let j=0;j<depth.length;j++)depth[j]*=.52
 message('Fresh silt has settled in '+label(p))}
@@ -404,10 +419,12 @@ if(L(3)&&S.bot)circle(S.bot.X,S.bot.Z,.66,'#7ae5ae')
 c.translate(x,z);c.rotate(-yaw)
 c.fillStyle='#ffffed';c.strokeStyle='#0a221d';c.lineWidth=.33;c.beginPath();c.moveTo(0,1.8);c.lineTo(1.15,-1.2);c.lineTo(0,-.68);c.lineTo(-1.15,-1.2);c.closePath();c.fill();c.stroke();c.restore()}
 function objective(p){
+if(done(p)&&!progress(S.z,p).restored&&!near(-1)&&!near(1)&&load<cap())return 'E · Restore '+finds[level(p)-1]
 if(near(-1))return order(S).label
 if(near(1))return 'Tools, equipment and automation'
 if(load>=cap())return L(3)?'Wait for the hauler':'Sell at the gold counter'
 if(count()<2)return 'Find '+(count()?'one more relic for the east gate':'a relic to open the west gate')
+if(!done(p)&&mined(p)>=quota(p)*.5)return 'Emerging · '+finds[level(p)-1]
 if(!done(p))return Math.floor(100*mined(p)/quota(p))+'% cleared · $'+50*rate()+' bonus'
 let next=[0,-1,1].find(q=>!done(q))
 if(next!=null)return 'Go to '+label(next)+' · '+(quota(next)-mined(next))+' patches left'
@@ -594,6 +611,39 @@ const effect=n=>({1:(12+n*10)+' kg capacity',2:2*n+' kg per cut · '+(2/(1+.32*(
 const current=r||i===1?'<small>'+effect(r)+'</small>':''
 const future=r<limits[i]?'<small class="next">Next · '+effect(r+1)+'</small>':''
 return row(upgrades[i]+' <strong>'+r+'/'+limits[i]+'</strong>'+current+future,gate||btn(r===limits[i]?'Max':(r?'Upgrade':'Buy')+' $'+price(i),'buy('+i+')',!near(1)||r===limits[i]||S.cash<price(i)))}).join('')}
+function discovery(id){
+ const zone=floor(id/3),side=sideFor(id)
+ return {zone,side,record:progress(zone,side),ready:complete(zone,side)}
+}
+function gallery(id){
+ if(!Number.isInteger(id)||!finds[id])return
+ const {record,ready}=discovery(id)
+ if(!ready)return
+ const show=record.restored
+ menu(finds[id],'<canvas id="exhibit" width="600" height="300" aria-label="Drag to rotate the find"></canvas><p>Drag to rotate · '+(show?'Restored':'Recovered from the mud')+'</p><div class="row"><button onclick="menu(\'Museum\')">Museum</button><button class="gold" id="restoreFind">'+(show?S.display===id+1?'On display':'Display at camp':'Restore & display')+'</button></div>')
+ const canvas=$('exhibit'),button=$('restoreFind')
+ let angle=-.42,last
+ paint(canvas,id,angle,show)
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);last=e.clientX}
+ canvas.onpointermove=e=>{
+  if(!canvas.hasPointerCapture(e.pointerId))return
+  angle+=(e.clientX-last)*.013;last=e.clientX;paint(canvas,id,angle,show)
+ }
+ button.disabled=show&&S.display===id+1
+ button.onclick=()=>{
+  if(!show&&!restore(S,id,record,ready))return
+  S.display=id+1;dirty=rebuild=true;flush();beep(950);gallery(id)
+ }
+}
+function collection(row,btn){
+ const order=finds.map((_,i)=>i).filter(i=>floor(i/3)<=S.open)
+ const restored=order.filter(id=>discovery(id).record.restored).length
+ return '<h3>Buried World · '+restored+'/24 restored</h3><p>Clear a pit to recover its find. Your chosen piece stands between the depot and workshop.</p>'+order.reverse().sort((a,b)=>Number(floor(b/3)===S.z)-Number(floor(a/3)===S.z)||a-b).map(id=>{
+  const {zone,side,record,ready}=discovery(id)
+  const title=ready?finds[id]:'Buried find'
+  return row('No. '+(id+1)+' · '+title+'<small>'+names[zone]+' · '+(side===0?'Center':side<0?'West':'East')+'</small>',ready?btn(record.restored?S.display===id+1?'On display':'View':'Restore','gallery('+id+')'):record.count+'/'+disk(zone,side).length+' patches')
+ }).join('')+'<h3>Small relics</h3>'
+}
 function menu(name,content=''){
 
 guide=0;hover=null;drag=null;panel=name;hold=false;keys={};document.exitPointerLock?.()
@@ -603,8 +653,8 @@ if(name==='Workshop'){
  content=(guide?'<p class="preview">Preview only · Walk '+Math.ceil(dist(1))+' m to the blue workshop to buy upgrades.</p>':'')+catalogue(row,btn)
 }
 if(name==='Map')content='<p>'+document.body.dataset.daily+' · '+(S.daily?.day===new Date().toISOString().slice(0,10)?S.daily.kg:0)+' kg dug</p><p><strong>'+order(S).label+'</strong><br>Sell mud here or send the hauler. Each region tracks its own orders.</p><p>Each region has three pits. Find one relic for the west gate and two for the east. Meet all three targets and find three relics to buy the next region. Complete 24 pits and restore the five Core relics for the finale.</p>'+names.map((v,i)=>row('0'+(i+1)+' &nbsp; '+v+' · '+count(i)+'/5 finds<br><small>'+sites[i].join(' · ')+'</small><small>'+[0,-1,1].map(p=>progress(i,p).count+'/'+disk(i,p).length).join(' · ')+' patches</small>',i<=S.open?btn(i===S.z?'Here':'Travel','enter('+i+')'):i===S.open+1?btn('Buy $'+(100*2**(i-1)),'travel()',!ready()||S.cash<100*2**S.open):'Locked')).join('')+(count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
-if(name==='Museum')content='<p>'+Object.values(S.found).filter(n=>n===2).length+'/40 restored · '+names[S.z]+' collection</p>'+relics.map((v,i)=>floor(i/5)!=S.z?'':row(S.found[i]?v:'Hidden find '+(i%5+1),S.found[i]===2?'<b>Restored</b>':S.found[i]?btn('Wash','wash('+i+')'):'Buried')).join('')+'<p>'+(count(S.z,true)==5?lore[S.z]:'Keep digging to uncover the full story.')+'</p>'+ (count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
-if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>Press Q to scan for a buried chest at 0%, 30% and 65% clearance in each pit. Dig inside the gold ring for cash and 15 seconds of double digging speed. Missed scans are free to repeat. V switches cameras. G toggles fullscreen. Dig every brown patch until it turns grey. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Hold left mouse or Space to dig at the equipped speed. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.1" max="5" step="0.05" value="'+(S.sensitivity||1)+'" id="lookSpeed"><output>'+(S.sensitivity||1)+'×</output>')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
+if(name==='Museum')content=collection(row,btn)+'<p>'+Object.values(S.found).filter(n=>n===2).length+'/40 restored · '+names[S.z]+' collection</p>'+relics.map((v,i)=>floor(i/5)!=S.z?'':row(S.found[i]?v:'Hidden find '+(i%5+1),S.found[i]===2?'<b>Restored</b>':S.found[i]?btn('Wash','wash('+i+')'):'Buried')).join('')+'<p>'+(count(S.z,true)==5?lore[S.z]:'Keep digging to uncover the full story.')+'</p>'+ (count(7,true)==5&&cleared()===24?btn('Choose ending','finish()'):'')
+if(name==='Help'||name==='Pause')content='<p>You bought an abandoned yard for $100. Dig up the mud, sell each bucket and restore what the previous owner hid. Follow the trail down to the Core.</p><p>Press Q to scan for a buried chest at 0%, 30% and 65% clearance in each pit. Dig inside the gold ring for cash and 15 seconds of double digging speed. Missed scans are free to repeat. Every pit conceals a Buried World find. Clear all patches, press E to restore it, then display it at camp. V switches cameras. G toggles fullscreen. Dig every brown patch until it turns grey. Sandstorms deposit sand. Rain turns it into fresh mud worth double until the storm clears. Move your mouse or slide one finger on the trackpad to look around. No click needed. Two-finger scrolling and arrow keys also work. Right-click or press L to lock mouse look, Esc to release. Hold left mouse or Space to dig at the equipped speed. WASD to walk, Shift to run.</p><p>Walk to the gold depot and press F to sell. Walk to the blue workshop and press B to upgrade. Press either key from far away for directions. E opens the museum. M opens the map. P pauses. Progress saves in this browser.</p>'+row('Low load · 30 FPS',btn(S.eco?'On':'Off','S.eco=!S.eco;save();menu(panel)'))+row('Look sensitivity','<input aria-label="Look sensitivity" type="range" min="0.1" max="5" step="0.05" value="'+(S.sensitivity||1)+'" id="lookSpeed"><output>'+(S.sensitivity||1)+'×</output>')+row('Dig outline',btn(S.noRing?'Off':'On','S.noRing=!S.noRing;save();menu(panel)'))+row('Sound effects',btn(S.sound?'On':'Off','S.sound=!S.sound;save();menu(panel)'))+row('Endings discovered · '+S.end.length+'/4',btn('New game','resetGame()'))
 $('overlay').innerHTML='<article><small>The Mud Pit &nbsp; / &nbsp; $'+S.cash+'</small><h1>'+name+'</h1>'+content+'<br><button class="gold" onclick="resume()">Back to pit</button></article>'
 const slider=$('lookSpeed')
 if(slider){
@@ -710,7 +760,7 @@ if(k==='KeyF')sell()
 window.onkeyup=e=>keys[e.code]=0
 window.onblur=()=>{hover=null;drag=null;hold=false;keys={};flush()}
 document.onvisibilitychange=()=>{if(document.hidden){if(pending)flush();if(!panel)menu('Pause')}}
-Object.assign(window,{toggleScreen,menu,resume,tune,shopTab,gearBuy,buy,equip,enter,travel,finish,wash,resetGame,ending,sell,save})
+Object.assign(window,{gallery,toggleScreen,menu,resume,tune,shopTab,gearBuy,buy,equip,enter,travel,finish,wash,resetGame,ending,sell,save})
 Object.defineProperties(window,{S:{configurable:true,get:()=>S},panel:{configurable:true,get:()=>panel}})
 enter(S.z);requestAnimationFrame(frame)
 }

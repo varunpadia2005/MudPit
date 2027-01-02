@@ -61,3 +61,5 @@ article .next,article .preview{display:block;color:#8de7bf;margin-top:5px;line-h
 #treasure{display:block;margin:7px auto 0;padding:5px 12px;border-radius:12px;font-size:12px;font-weight:800;color:#332311;background:#ffcf66;border:1px solid #ffe6a1;pointer-events:auto;box-shadow:none}
 #treasure:disabled{opacity:1;color:#f3d699;background:transparent;border-color:#ffe8ae36}
 @media(max-height:530px){#treasure{font-size:11px;margin-top:3px;padding:3px}}
+
+#exhibit{width:100%;display:block;cursor:grab;touch-action:none;border-radius:16px;border:1px solid #ffe59540}#exhibit:active{cursor:grabbing}article h3{color:#f8d793}
