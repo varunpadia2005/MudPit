@@ -109,6 +109,20 @@ await page.getByRole('button',{name:'Restore',exact:true}).first().click()
 await page.getByRole('button',{name:'Restore & display'}).click()
 await page.getByRole('button',{name:'On display'}).waitFor()
 await page.keyboard.press('Escape')
+await page.waitForFunction(async()=>{
+ const db=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open('mudpit')
+  r.onsuccess=()=>resolve(r.result)
+  r.onerror=()=>reject(r.error)
+ })
+ try{
+  return await new Promise((resolve,reject)=>{
+   const read=db.transaction('campaign').objectStore('campaign').get('active')
+   read.onsuccess=()=>resolve(read.result?.display===1&&read.result.cuts[0].restored)
+   read.onerror=()=>reject(read.error)
+  })
+ }finally{db.close()}
+},null,{polling:150,timeout:10000})
 await page.reload()
 await page.waitForFunction(()=>window.S?.display===1&&window.S.cuts[0].restored)
 // Exercise the production path with a small test load in the disposable profile.
